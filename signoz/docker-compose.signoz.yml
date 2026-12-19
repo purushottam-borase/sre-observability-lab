@@ -1,0 +1,66 @@
+# SigNoz stack for the SRE Observability Lab.
+# Adapted from SigNoz's official self-host compose (github.com/SigNoz/signoz,
+# deploy/docker) and trimmed to what this lab needs: ClickHouse storage,
+# the SigNoz query service + UI, and an OpenTelemetry Collector that
+# receives OTLP from the demo app.
+#
+# Run alongside the main lab:
+#   docker compose -f docker-compose.yml -f signoz/docker-compose.signoz.yml up -d
+# SigNoz UI: http://localhost:3301
+
+services:
+  zookeeper:
+    image: zookeeper:3.7
+    container_name: signoz-zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+    volumes:
+      - signoz-zookeeper:/data
+    restart: unless-stopped
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.1-alpine
+    container_name: signoz-clickhouse
+    environment:
+      CLICKHOUSE_DB: signoz_traces
+    ports:
+      - "9000:9000"
+      - "8123:8123"
+    volumes:
+      - signoz-clickhouse:/var/lib/clickhouse
+    depends_on:
+      - zookeeper
+    restart: unless-stopped
+
+  signoz:
+    image: signoz/signoz:latest
+    container_name: signoz
+    command: ["--config=/root/config/prometheus.yml"]
+    ports:
+      - "3301:3301"   # SigNoz UI
+      - "8085:8080"   # query service API (host 8085; demo API keeps 8080)
+    environment:
+      SIGNOZ_TELEMETRY_ENABLED: "false"
+      CLICKHOUSE_HOST: clickhouse
+      CLICKHOUSE_PORT: "9000"
+    depends_on:
+      - clickhouse
+    restart: unless-stopped
+
+  otel-collector:
+    image: signoz/signoz-otel-collector:latest
+    container_name: signoz-otel-collector
+    command: ["--config=/etc/otel-collector-config.yaml"]
+    volumes:
+      - ./otel-collector-config.yaml:/etc/otel-collector-config.yaml:ro
+    ports:
+      - "4317:4317"   # OTLP gRPC
+      - "4318:4318"   # OTLP HTTP
+      - "8889:8889"   # Prometheus exporter (spanmetrics) — scraped by the lab's Prometheus
+    depends_on:
+      - clickhouse
+    restart: unless-stopped
+
+volumes:
+  signoz-zookeeper:
+  signoz-clickhouse:

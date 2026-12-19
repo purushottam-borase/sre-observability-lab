@@ -1,0 +1,75 @@
+# OpenTelemetry Collector config for the SigNoz side of the lab.
+#
+# Design: ONE instrumentation path (OTLP), TWO backends.
+#   - Traces/logs/metrics -> ClickHouse -> SigNoz UI (waterfalls, exceptions,
+#     log explorer, trace-derived RED metrics)
+#   - spanmetrics connector -> Prometheus exporter (:8889), so the lab's
+#     existing SLI recording rules and burn-rate alerts keep working
+#     unchanged on trace-derived metrics.
+#
+# This is the pattern I use in production: instrument once with
+# OpenTelemetry, fan out to the backend that fits each question —
+# Prometheus for SLO alerting, SigNoz for trace/log investigation.
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  batch:
+    send_batch_size: 10000
+    timeout: 10s
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 512
+  resource:
+    attributes:
+      - key: service.namespace
+        value: sre-lab
+        action: upsert
+
+connectors:
+  # Derive RED metrics from spans: request rate, error rate, duration
+  # histograms per service/operation — the Golden Signals, from traces.
+  spanmetrics:
+    histogram:
+      explicit:
+        buckets: [50ms, 100ms, 250ms, 300ms, 500ms, 1s, 2s, 5s]
+    dimensions:
+      - name: http.route
+      - name: http.status_code
+    exemplars:
+      enabled: true
+    metrics_flush_interval: 15s
+
+exporters:
+  clickhousetraces:
+    datasource: tcp://clickhouse:9000/signoz_traces
+  clickhousemetricswrite:
+    endpoint: tcp://clickhouse:9000/signoz_metrics
+  clickhouselogsexporter:
+    dsn: tcp://clickhouse:9000/signoz_logs
+  prometheus:
+    endpoint: 0.0.0.0:8889
+    namespace: signoz
+    const_labels:
+      source: spanmetrics
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, resource, batch]
+      exporters: [clickhousetraces, spanmetrics]
+    metrics:
+      receivers: [otlp, spanmetrics]
+      processors: [memory_limiter, resource, batch]
+      exporters: [clickhousemetricswrite, prometheus]
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, resource, batch]
+      exporters: [clickhouselogsexporter]

@@ -1,7 +1,8 @@
 # SRE Observability Lab — Golden Signals, SLOs & Error Budgets
 
 A hands-on lab that implements the four **Golden Signals** (latency, traffic, errors, saturation),
-**SLI/SLO definitions**, and **multi-window burn-rate alerting** with Prometheus, Grafana and Alertmanager.
+**SLI/SLO definitions**, and **multi-window burn-rate alerting** with Prometheus, Grafana and Alertmanager —
+plus a **SigNoz** stack (OpenTelemetry → ClickHouse) for trace/log investigation.
 Built to practice production SRE patterns, not just dashboards.
 
 ## What this demonstrates
@@ -9,6 +10,7 @@ Built to practice production SRE patterns, not just dashboards.
 - SLO recording rules: availability SLI, latency SLI, error-budget remaining
 - Burn-rate alerts (fast burn 14.4x/1h, slow burn 6x/6h, ticket-level 3x/3d) — alert on user impact, not CPU
 - A demo API with fault injection (`/slow`, `/error`) to watch budgets burn in real time
+- SigNoz side-stack: OTLP traces/logs/metrics into ClickHouse, spanmetrics feeding the same SLO rules — alert on burn, investigate with traces (see `signoz/`)
 - Postmortem template + incident runbook
 
 ## Quick start
@@ -18,6 +20,9 @@ docker compose up -d
 # Prometheus: http://localhost:9090
 # Demo API: http://localhost:8080
 curl localhost:8080/error   # inject errors, watch the error budget burn
+
+# Optional: add the SigNoz stack (traces/logs UI on :3301)
+docker compose -f docker-compose.yml -f signoz/docker-compose.signoz.yml up -d
 ```
 
 ## SLO math used here
@@ -30,6 +35,7 @@ curl localhost:8080/error   # inject errors, watch the error budget burn
 app/            demo API (Python, prometheus_client) with fault injection
 prometheus/     scrape config, recording rules, burn-rate alerts
 grafana/        provisioned Golden Signals + SLO dashboards
+signoz/         SigNoz stack: ClickHouse + OTel Collector (spanmetrics → Prometheus)
 docs/           SLO definitions, postmortem template, runbook
 ```
 
@@ -37,7 +43,7 @@ docs/           SLO definitions, postmortem template, runbook
 Alerting on symptoms (SLO burn) instead of causes (CPU) cut noise dramatically in my production work;
 this lab reproduces that pattern end-to-end so the mechanics are testable, not theoretical.
 
-— Purushottam Borase · Senior DevOps / Platform Engineer · github.com/devopsparth
+— Purushottam Borase · Senior DevOps / Platform Engineer · github.com/purushottam-borase
 
 ## Architecture
 ```mermaid
@@ -46,6 +52,9 @@ flowchart LR
   app -->|scrape 15s| prom[Prometheus :9090<br/>SLI recording rules]
   prom -->|burn-rate alerts| am[Alertmanager :9093]
   prom --> graf[Grafana :3000<br/>Golden Signals dashboard]
+  app -->|OTLP traces/logs| otel[OTel Collector :4317<br/>spanmetrics connector]
+  otel --> ch[ClickHouse] --> signoz[SigNoz :3301<br/>traces · logs · exceptions]
+  otel -->|spanmetrics :8889| prom
 ```
 
 ## 15-minute exercise (do this once, then you can demo it live)
