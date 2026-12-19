@@ -1,0 +1,11 @@
+
+# Lab Alertmanager: alerts are visible in the UI at http://localhost:9093.
+# In production this routes pages to PagerDuty/Opsgenie and tickets to Jira/Slack.
+route:
+  receiver: lab-ui
+  group_by: [alertname, severity]
+  group_wait: 10s
+  group_interval: 1m
+  repeat_interval: 1h
+receivers:
+  - name: lab-ui

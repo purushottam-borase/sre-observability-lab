@@ -1,0 +1,239 @@
+{
+  "uid": "sre-golden-signals",
+  "title": "SRE Lab \u2014 Golden Signals & SLOs",
+  "tags": [
+    "sre",
+    "slo",
+    "golden-signals"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Traffic \u2014 request rate (req/s)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(http_requests_total[1m]))",
+          "refId": "A",
+          "legendFormat": "Traffic \u2014 request rate (req/s)"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Errors \u2014 5xx ratio (5m)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "slo:error_ratio:rate5m",
+          "refId": "A",
+          "legendFormat": "Errors \u2014 5xx ratio (5m)"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Latency \u2014 p95 (s)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket[5m])) by (le))",
+          "refId": "A",
+          "legendFormat": "Latency \u2014 p95 (s)"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Saturation \u2014 in-flight requests",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "http_inflight_requests",
+          "refId": "A",
+          "legendFormat": "Saturation \u2014 in-flight requests"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Availability SLI (target 99.9%)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 16
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "sli:availability:ratio_rate5m",
+          "refId": "A",
+          "legendFormat": "Availability SLI (target 99.9%)"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Latency SLI \u2014 fraction < 300ms",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 16
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "sli:latency:ratio_rate5m",
+          "refId": "A",
+          "legendFormat": "Latency SLI \u2014 fraction < 300ms"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Error-budget burn rate (1h, page at 14.4x)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 24
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "slo:error_ratio:rate1h / 0.001",
+          "refId": "A",
+          "legendFormat": "Error-budget burn rate (1h, page at 14.4x)"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Error-budget burn rate (6h, ticket at 6x)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 24
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "slo:error_ratio:rate6h / 0.001",
+          "refId": "A",
+          "legendFormat": "Error-budget burn rate (6h, ticket at 6x)"
+        }
+      ]
+    }
+  ]
+}

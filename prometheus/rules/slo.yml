@@ -1,0 +1,60 @@
+
+groups:
+  - name: slo-recording
+    rules:
+      # Availability SLI: ratio of non-5xx responses
+      - record: sli:availability:ratio_rate5m
+        expr: |
+          1 - (sum(rate(http_requests_total{status=~"5.."}[5m]))
+               / clamp_min(sum(rate(http_requests_total[5m])), 1e-9))
+      # Error ratio over 5m/30m/1h/6h/3d for multi-window burn-rate alerts
+      - record: slo:error_ratio:rate5m
+        expr: |
+          sum(rate(http_requests_total{status=~"5.."}[5m]))
+          / clamp_min(sum(rate(http_requests_total[5m])), 1e-9)
+      - record: slo:error_ratio:rate30m
+        expr: |
+          sum(rate(http_requests_total{status=~"5.."}[30m]))
+          / clamp_min(sum(rate(http_requests_total[30m])), 1e-9)
+      - record: slo:error_ratio:rate1h
+        expr: |
+          sum(rate(http_requests_total{status=~"5.."}[1h]))
+          / clamp_min(sum(rate(http_requests_total[1h])), 1e-9)
+      - record: slo:error_ratio:rate6h
+        expr: |
+          sum(rate(http_requests_total{status=~"5.."}[6h]))
+          / clamp_min(sum(rate(http_requests_total[6h])), 1e-9)
+      - record: slo:error_ratio:rate3d
+        expr: |
+          sum(rate(http_requests_total{status=~"5.."}[3d]))
+          / clamp_min(sum(rate(http_requests_total[3d])), 1e-9)
+      # Latency SLI: fraction of requests under 300ms (bucket le="0.3" exists in app.py)
+      - record: sli:latency:ratio_rate5m
+        expr: |
+          sum(rate(http_request_duration_seconds_bucket{le="0.3"}[5m]))
+          / clamp_min(sum(rate(http_request_duration_seconds_count[5m])), 1e-9)
+  - name: slo-alerts
+    rules:
+      # SLO 99.9% => error budget 0.001. Multi-window: long window proves budget
+      # impact, short window proves it is still happening (fast reset, low noise).
+      # Fast burn: 14.4x over 1h AND 5m (2% of budget in 1h) -> page
+      - alert: SLOFastBurn
+        expr: (slo:error_ratio:rate1h > (14.4 * 0.001)) and (slo:error_ratio:rate5m > (14.4 * 0.001))
+        for: 2m
+        labels: { severity: page }
+        annotations:
+          summary: "Fast error-budget burn (14.4x) — page on-call"
+      # Slow burn: 6x over 6h AND 30m (5% of budget in 6h) -> ticket
+      - alert: SLOSlowBurn
+        expr: (slo:error_ratio:rate6h > (6 * 0.001)) and (slo:error_ratio:rate30m > (6 * 0.001))
+        for: 15m
+        labels: { severity: ticket }
+        annotations:
+          summary: "Slow error-budget burn (6x) — reliability work takes priority"
+      # Ticket burn: 3x over 3d (10% of budget in 3 days) -> ticket
+      - alert: SLOTicketBurn
+        expr: slo:error_ratio:rate3d > (3 * 0.001)
+        for: 1h
+        labels: { severity: ticket }
+        annotations:
+          summary: "Sustained error-budget burn (3x over 3d) — freeze risky releases, fix reliability"

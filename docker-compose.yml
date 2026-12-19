@@ -1,0 +1,23 @@
+
+services:
+  app:
+    build: ./app
+    ports: ["8080:8080"]
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    command: ["--config.file=/etc/prometheus/prometheus.yml"]
+    volumes: ["./prometheus:/etc/prometheus"]
+    ports: ["9090:9090"]
+    depends_on: [app, alertmanager]
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    volumes: ["./alertmanager:/etc/alertmanager"]
+    ports: ["9093:9093"]
+  grafana:
+    image: grafana/grafana:11.2.0
+    environment: ["GF_SECURITY_ADMIN_PASSWORD=admin"]
+    volumes:
+      - "./grafana/provisioning:/etc/grafana/provisioning"
+      - "./grafana/dashboards:/var/lib/grafana/dashboards"
+    ports: ["3000:3000"]
+    depends_on: [prometheus]
